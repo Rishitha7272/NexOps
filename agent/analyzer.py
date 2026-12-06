@@ -25,7 +25,9 @@ Analyze the log excerpt and respond ONLY with JSON in this exact shape:
 Rules:
 - Use only facts from the log. Never invent file contents.
 - If unsure, say so and set confidence to low.
-- Ignore warnings unrelated to the failure."""
+- Ignore warnings unrelated to the failure.
+- "file" must be the full path from the repo root, as shown in the log (e.g. app/x.py).
+- "suggested_fix" must be markdown; put any code inside ``` code blocks."""
 
 
 def analyze(log_excerpt):

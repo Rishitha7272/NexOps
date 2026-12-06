@@ -37,6 +37,20 @@ def get_failed_job_logs(run_id):
             logs[job["name"]] = lr.text
     return logs
 
+def post_comment(run, body):
+    prs = run.get("pull_requests") or []
+    if prs:
+        url = f"{API}/repos/{REPO}/issues/{prs[0]['number']}/comments"
+    else:
+        url = f"{API}/repos/{REPO}/commits/{run['head_sha']}/comments"
+    r = requests.post(url, headers=HEADERS, json={"body": body})
+    r.raise_for_status()
+    return r.json()["html_url"]
+
+def get_run(run_id):
+    r = requests.get(f"{API}/repos/{REPO}/actions/runs/{run_id}", headers=HEADERS)
+    r.raise_for_status()
+    return r.json()
 
 if __name__ == "__main__":
     run = get_latest_failed_run()

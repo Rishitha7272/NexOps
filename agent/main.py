@@ -1,12 +1,13 @@
+import os
+from agent.github_client import get_latest_failed_run, get_failed_job_logs, post_comment, get_run
 from agent.log_parser import extract_errors
 from agent.analyzer import analyze
 from agent.formatter import to_markdown
-import os
-from agent.github_client import get_latest_failed_run, get_failed_job_logs, post_comment, get_run
 
 
 def run():
-    run = get_latest_failed_run()
+    run_id = os.getenv("RUN_ID")
+    run = get_run(run_id) if run_id else get_latest_failed_run()
     if not run:
         print("No failed runs.")
         return
@@ -20,5 +21,4 @@ def run():
 
 
 if __name__ == "__main__":
-    run_id = os.getenv("RUN_ID")
-    run = get_run(run_id) if run_id else get_latest_failed_run()
+    run()

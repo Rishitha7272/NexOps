@@ -24,6 +24,7 @@ jobs:
       - run: python -m agent.fixer
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXOPS_PAT: ${{ secrets.NEXOPS_PAT }}
           GITHUB_REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}

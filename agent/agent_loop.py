@@ -18,6 +18,8 @@ Process:
 4. If the failed job is "deploy", investigate the cluster: k8s_get_pods, then
    k8s_describe_pod and k8s_pod_logs on any unhealthy pod, and k8s_events.
 5. Stop as soon as you are confident (max 8 tool calls).
+6. For missing config (env vars, secrets), prefer fixing the deployment config
+  (e.g. k8s/deployment.yaml) over weakening the code.
 
 Then STOP calling tools and reply with a normal message containing ONLY this JSON (there is no tool named JSON):
 {

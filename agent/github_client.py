@@ -52,6 +52,27 @@ def get_run(run_id):
     r.raise_for_status()
     return r.json()
 
+def list_files(ref):
+    r = requests.get(f"{API}/repos/{REPO}/git/trees/{ref}", headers=HEADERS, params={"recursive": "1"})
+    r.raise_for_status()
+    return [i["path"] for i in r.json()["tree"] if i["type"] == "blob"]
+
+
+def get_file(path, ref):
+    r = requests.get(
+        f"{API}/repos/{REPO}/contents/{path}",
+        headers={**HEADERS, "Accept": "application/vnd.github.raw+json"},
+        params={"ref": ref},
+    )
+    r.raise_for_status()
+    return r.text
+
+
+def get_commit_changes(sha):
+    r = requests.get(f"{API}/repos/{REPO}/commits/{sha}", headers=HEADERS)
+    r.raise_for_status()
+    return [(f["filename"], f.get("patch", "")) for f in r.json()["files"]]
+
 if __name__ == "__main__":
     run = get_latest_failed_run()
     if not run:

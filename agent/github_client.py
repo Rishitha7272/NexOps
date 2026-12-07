@@ -73,6 +73,15 @@ def get_commit_changes(sha):
     r.raise_for_status()
     return [(f["filename"], f.get("patch", "")) for f in r.json()["files"]]
 
+def create_issue(title, body):
+    r = requests.post(
+        f"{API}/repos/{REPO}/issues",
+        headers=HEADERS,
+        json={"title": title, "body": body, "labels": ["nexops"]},
+    )
+    r.raise_for_status()
+    return r.json()["html_url"]
+
 if __name__ == "__main__":
     run = get_latest_failed_run()
     if not run:

@@ -1,6 +1,6 @@
 import asyncio
 import os
-from agent.github_client import get_latest_failed_run, post_comment, get_run
+from agent.github_client import get_latest_failed_run, post_comment, get_run, create_issue
 from agent.agent_loop import investigate
 from agent.formatter import to_markdown
 
@@ -19,7 +19,13 @@ def run():
     if os.getenv("DRY_RUN"):
         print(body)
         return
-    print(f"✅ Comment posted: {post_comment(run, body)}")
+
+    if run.get("pull_requests"):
+        url = post_comment(run, body)
+    else:
+        title = f"🤖 NexOps: CI failed on {run['head_branch']} ({run['head_sha'][:7]})"
+        url = create_issue(title, body)
+    print(f"✅ Report posted: {url}")
 
 
 if __name__ == "__main__":

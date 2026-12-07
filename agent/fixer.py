@@ -99,6 +99,7 @@ def open_pr(meta, path, new, summary, attempt):
 
 
 def main():
+    print("Using personal token:", bool(PAT))
     meta = find_meta()
     if not meta:
         comment("⚠️ NexOps couldn't find a diagnosis here, so there's nothing to fix.")

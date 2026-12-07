@@ -1,39 +1,32 @@
-name: NexOps Agent
+name: NexOps Fix
 
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
+  issue_comment:
+    types: [created]
 
 permissions:
-  actions: read
   contents: write
   issues: write
   pull-requests: write
 
 jobs:
-  investigate:
-    if: ${{ github.event.workflow_run.conclusion == 'failure' && !startsWith(github.event.workflow_run.head_branch, 'eval/') }}
+  fix:
+    if: >
+      startsWith(github.event.comment.body, '/nexops fix') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - uses: azure/login@v2
-        with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
-      - uses: azure/aks-set-context@v4
-        with:
-          resource-group: nexops-rg
-          cluster-name: nexops-aks
       - run: pip install -r agent/requirements.txt
-      - run: python -m agent.main
+      - run: python -m agent.fixer
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXOPS_PAT: ${{ secrets.NEXOPS_PAT }}
           GITHUB_REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
-          NEXOPS_PAT: ${{ secrets.NEXOPS_PAT }}

@@ -15,7 +15,9 @@ Process:
 1. Start with get_failed_logs.
 2. Read the files involved in the error to confirm the cause. Use the commit SHA as ref.
 3. Use get_commit_changes if the latest change may have caused it.
-4. Stop as soon as you are confident (max 6 tool calls).
+4. If the failed job is "deploy", investigate the cluster: k8s_get_pods, then
+   k8s_describe_pod and k8s_pod_logs on any unhealthy pod, and k8s_events.
+5. Stop as soon as you are confident (max 8 tool calls).
 
 Then STOP calling tools and reply with a normal message containing ONLY this JSON (there is no tool named JSON):
 {

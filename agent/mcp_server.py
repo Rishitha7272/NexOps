@@ -1,6 +1,8 @@
 from mcp.server.fastmcp import FastMCP
 from agent import github_client as gh
 from agent.log_parser import extract_errors
+# pyrefly: ignore[missing-import]
+from agent.k8s_client import kubectl
 
 mcp = FastMCP("nexops", log_level="WARNING")
 
@@ -33,6 +35,34 @@ def get_commit_changes(sha: str) -> str:
     """Show which files changed in a commit, with their diffs."""
     changes = gh.get_commit_changes(sha)
     return "\n\n".join(f"--- {name}\n{patch[:2000]}" for name, patch in changes)
+
+@mcp.tool()
+def k8s_get_pods(namespace: str = "default") -> str:
+    """List pods with status and restart counts. Use when a deploy job failed."""
+    return kubectl("get", "pods", "-n", namespace, "-o", "wide")
+
+
+@mcp.tool()
+def k8s_describe_pod(name: str, namespace: str = "default") -> str:
+    """Describe a pod: container state, exit codes, events (ImagePullBackOff, OOMKilled, probe failures)."""
+    return kubectl("describe", "pod", name, "-n", namespace)
+
+
+@mcp.tool()
+def k8s_pod_logs(name: str, namespace: str = "default", previous: bool = True) -> str:
+    """Container logs. previous=True shows logs from the last crashed container."""
+    args = ["logs", name, "-n", namespace, "--tail=100"]
+    if previous:
+        out = kubectl(*args, "--previous")
+        if "not found" not in out:
+            return out
+    return kubectl(*args)
+
+
+@mcp.tool()
+def k8s_events(namespace: str = "default") -> str:
+    """Recent cluster events, oldest first."""
+    return kubectl("get", "events", "-n", namespace, "--sort-by=.lastTimestamp")
 
 
 if __name__ == "__main__":

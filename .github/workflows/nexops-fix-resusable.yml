@@ -1,0 +1,38 @@
+name: NexOps Fix (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      llm_base_url:
+        type: string
+        default: "https://api.groq.com/openai/v1"
+      llm_model:
+        type: string
+        default: "openai/gpt-oss-120b"
+
+jobs:
+  fix:
+    if: >
+      startsWith(github.event.comment.body, '/nexops fix') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: Rishitha7272/NexOps
+          path: .nexops
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -r agent/requirements.txt
+        working-directory: .nexops
+      - run: python -m agent.fixer
+        working-directory: .nexops
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXOPS_PAT: ${{ secrets.NEXOPS_PAT }}
+          GITHUB_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ inputs.llm_base_url }}
+          LLM_MODEL: ${{ inputs.llm_model }}

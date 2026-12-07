@@ -9,7 +9,7 @@ When a GitHub Actions pipeline fails, NexOps wakes up automatically, investigate
 ---
 
 ## ✨ Highlights
-
+- **Plug into any repo:** two ~15-line workflow files, with the agent code maintained in one place (reusable GitHub workflows).
 - **Autonomous investigation:** the LLM decides which tools to call, in what order, and when it's confident.
 - **CI + Kubernetes:** diagnoses test, build, dependency and config failures, *and* crashing pods on AKS.
 - **Human-in-the-loop auto-fix:** fixes are proposed as pull requests, never pushed to `main`.
@@ -117,18 +117,61 @@ NexOps/
 
 ---
 
-## 🚀 Setup
+## 🚀 Use NexOps in your repo
 
-1. **Fork or clone** this repo.
-2. **Add repository secrets** (Settings → Secrets and variables → Actions):
-   - `LLM_API_KEY`: any OpenAI-compatible LLM API key
-   - `NEXOPS_PAT`: a fine-grained token with Contents, Pull requests, Issues and Workflows (read/write)
-   - `AZURE_CREDENTIALS`: *(optional, for Kubernetes)* an Azure service principal
-3. **Add repository variables:**
-   - `LLM_BASE_URL`, e.g. `https://api.groq.com/openai/v1`
-   - `LLM_MODEL`, e.g. `openai/gpt-oss-120b`
-4. **Allow PR creation:** Settings → Actions → General → ✅ *Allow GitHub Actions to create and approve pull requests*.
-5. Push a bug and watch NexOps work.
+Add two files to your project. No agent code needs copying.
+
+**`.github/workflows/nexops.yml`**
+```yaml
+name: NexOps Agent
+on:
+  workflow_run:
+    workflows: ["CI"]   # your CI workflow's name
+    types: [completed]
+permissions:
+  actions: read
+  contents: write
+  issues: write
+  pull-requests: write
+jobs:
+  nexops:
+    uses: Rishitha7272/NexOps/.github/workflows/nexops-reusable.yml@main
+    secrets: inherit
+    # with:                       # optional: Kubernetes (AKS) diagnosis
+    #   aks_resource_group: my-rg
+    #   aks_cluster_name: my-aks
+```
+
+**`.github/workflows/nexops-fix.yml`**
+```yaml
+name: NexOps Fix
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+jobs:
+  nexops-fix:
+    uses: Rishitha7272/NexOps/.github/workflows/nexops-fix-reusable.yml@main
+    secrets: inherit
+```
+
+**Then, in your repo settings:**
+1. Add the secret `LLM_API_KEY` (any OpenAI-compatible API).
+2. Optional: `NEXOPS_PAT` (so CI runs on fix PRs) and `AZURE_CREDENTIALS` (for AKS).
+3. Settings → Actions → General → ✅ *Allow GitHub Actions to create and approve pull requests*.
+
+Optional inputs: `llm_base_url`, `llm_model`, `aks_resource_group`, `aks_cluster_name`.
+
+### Run locally
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r agent/requirements.txt
+DRY_RUN=1 python -m agent.main         # investigate the latest failure, print only
+python -m evals.run_eval --extra        # run the evaluation suite
+```
 
 **Run locally:**
 ```bash
@@ -151,7 +194,7 @@ python -m evals.run_eval --extra        # run the evaluation suite
 
 ## 🗺️ Roadmap
 
-- [ ] Reusable workflow, so any repo can use NexOps with ~10 lines of YAML
+- [x] Reusable workflow, so any repo can use NexOps with ~15 lines of YAML
 - [ ] Web dashboard (incident history, stats, eval scores)
 - [ ] Support for EKS/GKE clusters
 - [ ] Multi-file fixes

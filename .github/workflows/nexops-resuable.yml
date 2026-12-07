@@ -1,0 +1,50 @@
+name: NexOps Investigate (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      llm_base_url:
+        type: string
+        default: "https://api.groq.com/openai/v1"
+      llm_model:
+        type: string
+        default: "openai/gpt-oss-120b"
+      aks_resource_group:
+        type: string
+        default: ""
+      aks_cluster_name:
+        type: string
+        default: ""
+
+jobs:
+  investigate:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: Rishitha7272/NexOps
+          path: .nexops
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - if: ${{ inputs.aks_cluster_name != '' }}
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - if: ${{ inputs.aks_cluster_name != '' }}
+        uses: azure/aks-set-context@v4
+        with:
+          resource-group: ${{ inputs.aks_resource_group }}
+          cluster-name: ${{ inputs.aks_cluster_name }}
+      - run: pip install -r agent/requirements.txt
+        working-directory: .nexops
+      - run: python -m agent.main
+        working-directory: .nexops
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ inputs.llm_base_url }}
+          LLM_MODEL: ${{ inputs.llm_model }}

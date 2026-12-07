@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   investigate:
-    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && !startsWith(github.event.workflow_run.head_branch, 'eval/') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

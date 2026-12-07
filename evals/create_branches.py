@@ -1,5 +1,10 @@
 import subprocess
-from evals.cases import CASES
+import sys
+
+if "--extra" in sys.argv:
+    from evals.extra import CASES
+else:
+    from evals.cases import CASES
 
 
 def sh(*args):

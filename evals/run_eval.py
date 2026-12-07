@@ -1,20 +1,30 @@
 import asyncio
+import sys
 import time
 import requests
 from agent.github_client import API, REPO, HEADERS
 from agent.agent_loop import investigate
-from evals.cases import CASES
+
+EXTRA = "--extra" in sys.argv
+if EXTRA:
+    from evals.extra import CASES
+else:
+    from evals.cases import CASES
+
+ONLY = [a for a in sys.argv[1:] if not a.startswith("--")]
 
 
 def latest_failed_ci_run(branch):
     r = requests.get(
-        f"{API}/repos/{REPO}/actions/workflows/ci.yml/runs",
+        f"{API}/repos/{REPO}/actions/runs",
         headers=HEADERS,
-        params={"branch": branch, "status": "failure", "per_page": 1},
+        params={"branch": branch, "per_page": 20},
     )
     r.raise_for_status()
-    runs = r.json()["workflow_runs"]
-    return runs[0] if runs else None
+    for run in r.json()["workflow_runs"]:
+        if run["name"] == "CI" and run["conclusion"] == "failure":
+            return run
+    return None
 
 
 def score(case, report):
@@ -26,16 +36,18 @@ def score(case, report):
 
 
 def main():
+    cases = [c for c in CASES if not ONLY or c["id"] in ONLY]
     rows, correct = [], 0
-    for case in CASES:
-        branch = f"eval/{case['id']}"
-        run = latest_failed_ci_run(branch)
+
+    for case in cases:
+        run = latest_failed_ci_run(f"eval/{case['id']}")
         if not run:
             rows.append(f"| {case['id']} | – | – | ⚠️ no failed run |")
             continue
 
         print(f"\n=== {case['id']} ===")
         report = asyncio.run(investigate(run))
+        print(f"  → file: {report.get('file')}\n  → cause: {report.get('root_cause')}")
         file_ok, cause_ok = score(case, report)
         ok = file_ok and cause_ok
         correct += ok
@@ -45,14 +57,15 @@ def main():
         )
         time.sleep(5)
 
-    total = len(CASES)
+    total = len(cases)
     table = "\n".join([
         f"# NexOps Evaluation: {correct}/{total} ({correct / total:.0%})\n",
         "| Case | Correct file | Correct cause | Result |",
         "|---|---|---|---|",
         *rows,
     ])
-    with open("evals/results.md", "w") as f:
+    out = "evals/results_extra.md" if EXTRA else "evals/results.md"
+    with open(out, "w") as f:
         f.write(table + "\n")
     print("\n" + table)
 

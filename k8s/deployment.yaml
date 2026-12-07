@@ -17,6 +17,9 @@ spec:
           image: ghcr.io/rishitha7272/nexops-app:latest
           ports:
             - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              value: "sqlite:///demo.db"
           readinessProbe:
             httpGet:
               path: /health
@@ -41,6 +44,3 @@ spec:
   ports:
     - port: 80
       targetPort: 8000
-  env:
-    - name: DATABASE_URL
-      value: "sqlite:///demo.db"

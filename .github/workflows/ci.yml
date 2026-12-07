@@ -34,8 +34,8 @@ jobs:
           tags: |
             ghcr.io/rishitha7272/nexops-app:latest
             ghcr.io/rishitha7272/nexops-app:${{ github.sha }}
-            
-    deploy:
+
+  deploy:
     needs: build
     runs-on: ubuntu-latest
     steps:

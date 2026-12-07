@@ -22,7 +22,8 @@ Reply ONLY with JSON:
 
 def gh(method, path, headers=HEADERS, **kw):
     r = requests.request(method, f"{API}/repos/{REPO}/{path}", headers=headers, **kw)
-    r.raise_for_status()
+    if not r.ok:
+        raise RuntimeError(f"{r.status_code} on {path}: {r.text[:300]}")
     return r.json() if r.content else {}
 
 

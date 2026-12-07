@@ -34,3 +34,21 @@ jobs:
           tags: |
             ghcr.io/rishitha7272/nexops-app:latest
             ghcr.io/rishitha7272/nexops-app:${{ github.sha }}
+            
+    deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - uses: azure/aks-set-context@v4
+        with:
+          resource-group: nexops-rg
+          cluster-name: nexops-aks
+      - name: Deploy to AKS
+        run: |
+          kubectl apply -f k8s/
+          kubectl set image deployment/nexops-app app=ghcr.io/rishitha7272/nexops-app:${{ github.sha }}
+          kubectl rollout status deployment/nexops-app --timeout=120s

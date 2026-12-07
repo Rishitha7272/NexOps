@@ -1,7 +1,8 @@
 # pyrefly: ignore[missing-import]
 from fastapi import FastAPI
 from app.calculator import add, divide
-
+import os 
+DATABASE_URL = os.environ["DATABASE_URL"]  # intentional bug: not set in Kubernetes
 app = FastAPI()
 
 

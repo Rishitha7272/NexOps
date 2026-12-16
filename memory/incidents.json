@@ -1,0 +1,12 @@
+[
+  {
+    "issue": 20,
+    "created": "2026-12-16",
+    "signature": "\n   3 |     COPY requirements.txt .\n--------------------\nERROR: failed to build: failed to solve: failed to fetch oauth token: unexpected status from GET request to https://auth.docker.io/token?scope=repository%3Alibrary%2Fpython%3Apull&service=registry.docker.io: 401 Unauthorized: incorrect username or password\ndefault/default/oqytpsikx8x5axgxh184notkt\nBuild summary supported!\n##[error]buildx failed with: ERROR: failed to build: failed to solve: failed to fetch oauth token: unexpected status from GET request to https://auth.docker.io/token?scope=repository%3Alibrary%2Fpython%3Apull&service=registry.docker.io: 401 Unauthorized: incorrect username or password\nexporting build record to /home/runner/work/_temp/docker-actions-toolkit-xZmNpo/export\n(node:2423) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)\nBuild record written to /home/runner/work/_temp/docker-actions-toolkit-xZmNpo/export/Rishitha7272~NexOps~OQYTPS.dockerbuild (9.23 KB)\nUploading Rishitha7272~NexOps~OQYTPS.dockerbuild to blob storage\nBeginning upload of artifact content to blob storage\n(node:2423) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.\nUploaded bytes 9451\nFinished uploading artifact content to blob storage!",
+    "root_cause": "Docker build failed to pull the base image from Docker Hub because the runner hit an authentication error (401 Unauthorized) when fetching the OAuth token.",
+    "file": ".github/workflows/ci.yml",
+    "confidence": "low",
+    "attempts": [],
+    "outcome": "open"
+  }
+]

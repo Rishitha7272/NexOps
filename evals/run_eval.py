@@ -1,25 +1,27 @@
 import asyncio
+import importlib
 import sys
 import time
 import requests
 from agent.github_client import API, REPO, HEADERS
 from agent.agent_loop import investigate
 
-EXTRA = "--extra" in sys.argv
-if EXTRA:
-    from evals.extra import CASES
-else:
-    from evals.cases import CASES
 
+def load_cases():
+    name = "cases_extra" if "--extra" in sys.argv else "cases"
+    for a in sys.argv[1:]:
+        if a.startswith("--cases="):
+            name = f"cases_{a.split('=', 1)[1]}"
+    return importlib.import_module(f"evals.{name}").CASES, name
+
+
+CASES, SET_NAME = load_cases()
 ONLY = [a for a in sys.argv[1:] if not a.startswith("--")]
 
 
 def latest_failed_ci_run(branch):
-    r = requests.get(
-        f"{API}/repos/{REPO}/actions/runs",
-        headers=HEADERS,
-        params={"branch": branch, "per_page": 20},
-    )
+    r = requests.get(f"{API}/repos/{REPO}/actions/runs", headers=HEADERS,
+                     params={"branch": branch, "per_page": 20})
     r.raise_for_status()
     for run in r.json()["workflow_runs"]:
         if run["name"] == "CI" and run["conclusion"] == "failure":
@@ -60,13 +62,12 @@ def main():
 
     total = len(cases)
     table = "\n".join([
-        f"# NexOps Evaluation: {correct}/{total} ({correct / total:.0%})\n",
+        f"# NexOps Evaluation ({SET_NAME}): {correct}/{total} ({correct / total:.0%})\n",
         "| Case | Correct file | Correct cause | Confidence (grounding) | Result |",
         "|---|---|---|---|---|",
         *rows,
     ])
-    out = "evals/results_extra.md" if EXTRA else "evals/results.md"
-    with open(out, "w") as f:
+    with open(f"evals/results_{SET_NAME}.md", "w") as f:
         f.write(table + "\n")
     print("\n" + table)
 

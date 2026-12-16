@@ -42,7 +42,7 @@ def main():
     for case in cases:
         run = latest_failed_ci_run(f"eval/{case['id']}")
         if not run:
-            rows.append(f"| {case['id']} | – | – | ⚠️ no failed run |")
+            rows.append(f"| {case['id']} | – | – | – | ⚠️ no failed run |")
             continue
 
         print(f"\n=== {case['id']} ===")
@@ -53,6 +53,7 @@ def main():
         correct += ok
         rows.append(
             f"| {case['id']} | {'✅' if file_ok else '❌'} | {'✅' if cause_ok else '❌'} | "
+            f"{report.get('confidence')} ({report.get('grounding', 0):.0%}) | "
             f"{'✅ PASS' if ok else '❌ FAIL'} |"
         )
         time.sleep(5)
@@ -60,8 +61,8 @@ def main():
     total = len(cases)
     table = "\n".join([
         f"# NexOps Evaluation: {correct}/{total} ({correct / total:.0%})\n",
-        "| Case | Correct file | Correct cause | Result |",
-        "|---|---|---|---|",
+        "| Case | Correct file | Correct cause | Confidence (grounding) | Result |",
+        "|---|---|---|---|---|",
         *rows,
     ])
     out = "evals/results_extra.md" if EXTRA else "evals/results.md"

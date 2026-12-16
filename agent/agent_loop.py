@@ -1,15 +1,16 @@
 import json
 import os
 import sys
-from openai import BadRequestError
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from openai import BadRequestError
 from agent.analyzer import client, MODEL
+from agent.confidence import calibrate
 
-MAX_STEPS = 8
+MAX_STEPS = 6
 
 SYSTEM_PROMPT = """You are NexOps, a senior DevOps engineer investigating a failed GitHub Actions run.
-You have tools to read logs, list files, read files, and see commit changes.
+You have tools to read logs, list files, read files, see commit changes, and inspect Kubernetes.
 
 Process:
 1. Start with get_failed_logs.
@@ -17,32 +18,31 @@ Process:
 3. Use get_commit_changes if the latest change may have caused it.
 4. If the failed job is "deploy", investigate the cluster: k8s_get_pods, then
    k8s_describe_pod and k8s_pod_logs on any unhealthy pod, and k8s_events.
-5. Stop as soon as you are confident (max 8 tool calls).
-6. For missing config (env vars, secrets), prefer fixing the deployment config
-  (e.g. k8s/deployment.yaml) over weakening the code.
+5. Stop as soon as you are confident.
 
 Then STOP calling tools and reply with a normal message containing ONLY this JSON (there is no tool named JSON):
 {
   "root_cause": "one or two sentences",
-  "evidence": "exact log line(s) or code that prove it",
+  "evidence": "exact log line(s) or code, copied verbatim from tool outputs",
   "file": "full path from repo root, or null",
   "suggested_fix": "markdown, code inside ``` blocks",
   "confidence": "high | medium | low",
-  "files_checked": ["paths you actually read"]
+  "files_checked": ["paths you actually read"],
+  "needs": ["extra information that would confirm the cause; empty list if none"]
 }
-Rules: never guess file contents; read them first."""
+Rules:
+- Never guess file contents; read them first.
+- Copy evidence EXACTLY from tool outputs. Never paraphrase it.
+- If the outputs do not clearly show the cause (truncated logs, timeouts, flaky or infrastructure
+  errors), say so honestly: set confidence to "low" and list what you need in "needs".
+- For missing config (env vars, secrets), prefer fixing the deployment config
+  (e.g. k8s/deployment.yaml) over weakening the code."""
 
 
 def to_openai_tools(mcp_tools):
     return [
-        {
-            "type": "function",
-            "function": {
-                "name": t.name,
-                "description": t.description or "",
-                "parameters": t.inputSchema,
-            },
-        }
+        {"type": "function",
+         "function": {"name": t.name, "description": t.description or "", "parameters": t.inputSchema}}
         for t in mcp_tools
     ]
 
@@ -52,14 +52,15 @@ def parse_json(text):
         text = text or ""
         return json.loads(text[text.find("{"): text.rfind("}") + 1])
     except Exception:
-        return {"root_cause": "Agent could not produce a valid report.", "evidence": text[:500],
-                "file": None, "suggested_fix": "", "confidence": "low", "files_checked": []}
+        return {"root_cause": "Agent could not produce a valid report.", "evidence": "",
+                "file": None, "suggested_fix": "", "confidence": "low",
+                "files_checked": [], "needs": ["a valid report from the agent"]}
 
 
 async def investigate(run):
-    params = StdioServerParameters(
-        command=sys.executable, args=["-m", "agent.mcp_server"], env=dict(os.environ)
-    )
+    params = StdioServerParameters(command=sys.executable, args=["-m", "agent.mcp_server"], env=dict(os.environ))
+    seen, files_read = [], set()
+
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
@@ -72,15 +73,13 @@ async def investigate(run):
 
             for _ in range(MAX_STEPS):
                 try:
-                    resp = client.chat.completions.create(
-                        model=MODEL, temperature=0, messages=messages, tools=tools
-                    )
+                    resp = client.chat.completions.create(model=MODEL, temperature=0, messages=messages, tools=tools)
                 except BadRequestError:
                     break
                 msg = resp.choices[0].message
 
                 if not msg.tool_calls:
-                    return parse_json(msg.content)
+                    return calibrate(parse_json(msg.content), seen, files_read)
 
                 messages.append({
                     "role": "assistant",
@@ -95,10 +94,13 @@ async def investigate(run):
                 for tc in msg.tool_calls:
                     args = json.loads(tc.function.arguments or "{}")
                     print(f"  🔧 {tc.function.name}({args})")
+                    if tc.function.name == "read_file" and args.get("path"):
+                        files_read.add(args["path"])
                     result = await session.call_tool(tc.function.name, args)
-                    text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
-                    messages.append({"role": "tool", "tool_call_id": tc.id, "content": text[:6000]})
+                    text = "\n".join(c.text for c in result.content if hasattr(c, "text"))[:2500]
+                    seen.append(text)
+                    messages.append({"role": "tool", "tool_call_id": tc.id, "content": text})
 
             messages.append({"role": "user", "content": "Stop using tools. Give your final JSON now."})
             resp = client.chat.completions.create(model=MODEL, temperature=0, messages=messages)
-            return parse_json(resp.choices[0].message.content)
+            return calibrate(parse_json(resp.choices[0].message.content), seen, files_read)

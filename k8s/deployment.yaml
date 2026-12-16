@@ -14,7 +14,8 @@ spec:
     spec:
       containers:
         - name: app
-          image: ghcr.io/rishitha7272/nexops-app:latest
+          # Use the image tag that matches the current commit SHA instead of "latest"
+          image: ghcr.io/rishitha7272/nexops-app:573df76d438ab2df642a1abfe34b9e29d0eae290
           ports:
             - containerPort: 8000
           env:

@@ -8,6 +8,7 @@ import requests
 from agent.github_client import API, REPO, HEADERS, get_file
 from agent.analyzer import client, MODEL
 from agent.log_parser import extract_errors
+from agent import memory
 
 ISSUE = os.environ["ISSUE_NUMBER"]
 META = re.compile(r"<!-- nexops:([A-Za-z0-9+/=]+) -->")
@@ -190,13 +191,16 @@ def main():
 
         if not testable:
             status = f"⚠️ Unverified: {reason}. CI on this PR will check it."
+            memory.record_attempt(ISSUE, fix.get("summary", ""), "unverified")
             break
 
         ok, out = apply_and_test(path, new)
         if ok:
             status = f"✅ Verified: tests fail before the fix and pass after it (round {rnd}/{VERIFY_ROUNDS})."
+            memory.record_attempt(ISSUE, fix.get("summary", ""), "verified")
             break
 
+        memory.record_attempt(ISSUE, fix.get("summary", ""), "verify_failed")
         last_error = extract_errors(out, max_chars=2500)
         feedback = (
             "Your previous fix FAILED verification.\n"

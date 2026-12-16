@@ -36,7 +36,9 @@ Rules:
 - If the outputs do not clearly show the cause (truncated logs, timeouts, flaky or infrastructure
   errors), say so honestly: set confidence to "low" and list what you need in "needs".
 - For missing config (env vars, secrets), prefer fixing the deployment config
-  (e.g. k8s/deployment.yaml) over weakening the code."""
+  (e.g. k8s/deployment.yaml) over weakening the code.
+- You may receive similar past incidents. Treat them as hints only: confirm with tools,
+  and never repeat a fix whose outcome was "rejected" or "verify_failed"."""
 
 
 def to_openai_tools(mcp_tools):
@@ -57,7 +59,7 @@ def parse_json(text):
                 "files_checked": [], "needs": ["a valid report from the agent"]}
 
 
-async def investigate(run):
+async def investigate(run, hints=""):
     params = StdioServerParameters(command=sys.executable, args=["-m", "agent.mcp_server"], env=dict(os.environ))
     seen, files_read = [], set()
 
@@ -68,7 +70,7 @@ async def investigate(run):
 
             messages = [
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": f"Investigate failed run_id={run['id']} at commit sha={run['head_sha']}."},
+                {"role": "user", "content": f"Investigate failed run_id={run['id']} at commit sha={run['head_sha']}.\n\n{hints}".strip()},
             ]
 
             for _ in range(MAX_STEPS):

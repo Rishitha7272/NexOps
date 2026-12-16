@@ -1,3 +1,5 @@
+import os
+import subprocess
 from mcp.server.fastmcp import FastMCP
 from agent import github_client as gh
 from agent.log_parser import extract_errors
@@ -63,6 +65,24 @@ def k8s_pod_logs(name: str, namespace: str = "default", previous: bool = True) -
 def k8s_events(namespace: str = "default") -> str:
     """Recent cluster events, oldest first."""
     return kubectl("get", "events", "-n", namespace, "--sort-by=.lastTimestamp")
+
+
+@mcp.tool()
+def aks_power_state() -> str:
+    """Check whether the AKS cluster and its node pools are Running or Stopped.
+    Call this FIRST when a deploy fails with 'no such host', timeouts, or cluster connection errors."""
+    rg, name = os.getenv("AKS_RESOURCE_GROUP"), os.getenv("AKS_CLUSTER_NAME")
+    if not rg or not name:
+        return "No AKS cluster is configured."
+    query = "{cluster: powerState.code, provisioning: provisioningState, nodePools: agentPoolProfiles[].{name: name, power: powerState.code}}"
+    try:
+        r = subprocess.run(["az", "aks", "show", "-g", rg, "-n", name, "--query", query, "-o", "json"],
+                           capture_output=True, text=True, timeout=60)
+        return (r.stdout or r.stderr)[-2000:]
+    except FileNotFoundError:
+        return "Azure CLI is not available."
+    except subprocess.TimeoutExpired:
+        return "az command timed out."
 
 
 if __name__ == "__main__":

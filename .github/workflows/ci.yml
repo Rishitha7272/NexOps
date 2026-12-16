@@ -43,11 +43,22 @@ jobs:
       - uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - name: Check cluster power state
+        id: power
+        run: |
+          state=$(az aks show -g nexops-rg -n nexops-aks --query powerState.code -o tsv)
+          echo "Cluster power state: $state"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+      - name: Skip deploy (cluster not running)
+        if: steps.power.outputs.state != 'Running'
+        run: echo "::notice::AKS cluster is '${{ steps.power.outputs.state }}', skipping deploy."
       - uses: azure/aks-set-context@v4
+        if: steps.power.outputs.state == 'Running'
         with:
           resource-group: nexops-rg
           cluster-name: nexops-aks
       - name: Deploy to AKS
+        if: steps.power.outputs.state == 'Running'
         run: |
           kubectl apply -f k8s/
           kubectl set image deployment/nexops-app app=ghcr.io/rishitha7272/nexops-app:${{ github.sha }}

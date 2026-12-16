@@ -45,6 +45,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          AKS_RESOURCE_GROUP: ${{ inputs.aks_resource_group }}
+          AKS_CLUSTER_NAME: ${{ inputs.aks_cluster_name }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
           LLM_MODEL: ${{ inputs.llm_model }}

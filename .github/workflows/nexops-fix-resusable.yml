@@ -9,6 +9,9 @@ on:
       llm_model:
         type: string
         default: "openai/gpt-oss-120b"
+      test_command:
+        type: string
+        default: ""
 
 jobs:
   fix:
@@ -33,6 +36,7 @@ jobs:
           NEXOPS_PAT: ${{ secrets.NEXOPS_PAT }}
           GITHUB_REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          TEST_COMMAND: ${{ inputs.test_command }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
           LLM_MODEL: ${{ inputs.llm_model }}

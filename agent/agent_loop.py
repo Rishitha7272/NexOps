@@ -104,6 +104,11 @@ async def investigate(run, hints=""):
                     seen.append(text)
                     messages.append({"role": "tool", "tool_call_id": tc.id, "content": text})
 
-            messages.append({"role": "user", "content": "Stop using tools. Give your final JSON now."})
-            resp = client.chat.completions.create(model=MODEL, temperature=0, messages=messages)
-            return calibrate(parse_json(resp.choices[0].message.content), seen, files_read)
+            messages.append({"role": "user", "content": "Stop. Do NOT call any tools. Reply now with ONLY the final JSON."})
+            for _ in range(2):
+                try:
+                    resp = client.chat.completions.create(model=MODEL, temperature=0, messages=messages)
+                    return calibrate(parse_json(resp.choices[0].message.content), seen, files_read)
+                except BadRequestError:
+                    continue
+            return calibrate(parse_json(""), seen, files_read)

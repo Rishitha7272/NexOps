@@ -1,19 +1,29 @@
+import importlib
 import subprocess
 import sys
 
-if "--extra" in sys.argv:
-    from evals.extra import CASES
-else:
-    from evals.cases import CASES
+
+def load_cases():
+    name = "cases_extra" if "--extra" in sys.argv else "cases"
+    for a in sys.argv[1:]:
+        if a.startswith("--cases="):
+            name = f"cases_{a.split('=', 1)[1]}"
+    return importlib.import_module(f"evals.{name}").CASES
 
 
 def sh(*args):
     subprocess.run(args, check=True)
 
 
-for c in CASES:
+def default_branch():
+    r = subprocess.run(["git", "rev-parse", "--abbrev-ref", "origin/HEAD"], capture_output=True, text=True)
+    return r.stdout.strip().split("/", 1)[1] if r.returncode == 0 else "main"
+
+
+base = default_branch()
+for c in load_cases():
     branch = f"eval/{c['id']}"
-    sh("git", "checkout", "main")
+    sh("git", "checkout", base)
     sh("git", "checkout", "-B", branch)
 
     with open(c["file"]) as f:
@@ -26,4 +36,4 @@ for c in CASES:
     sh("git", "push", "-f", "origin", branch)
     print(f"✅ pushed {branch}")
 
-sh("git", "checkout", "main")
+sh("git", "checkout", base)

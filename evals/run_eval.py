@@ -48,8 +48,13 @@ def main():
             continue
 
         print(f"\n=== {case['id']} ===")
-        report = asyncio.run(investigate(run))
-        print(f"  → file: {report.get('file')}\n  → cause: {report.get('root_cause')}")
+        try:
+            report = asyncio.run(investigate(run))
+        except Exception as e:
+            print(f"  ⚠️ stopped: {str(e)[:150]}")
+            rows.append(f"| {case['id']} | – | – | – | ⚠️ error (rate limit?) |")
+            break
+        print(f"  → file: {report.get('file')}\n  → cause: {report.get('root_cause')}\n  → tool calls: {report.get('tool_calls')}")
         file_ok, cause_ok = score(case, report)
         ok = file_ok and cause_ok
         correct += ok

@@ -5,6 +5,7 @@ from agent import github_client as gh
 from agent.log_parser import extract_errors
 # pyrefly: ignore[missing-import]
 from agent.k8s_client import kubectl
+from agent import workspace
 
 mcp = FastMCP("nexops", log_level="WARNING")
 
@@ -24,12 +25,42 @@ def list_files(ref: str) -> str:
 
 
 @mcp.tool()
-def read_file(path: str, ref: str) -> str:
-    """Read a file's contents at a commit SHA or branch."""
+def read_file(path: str, ref: str, start_line: int = 1, end_line: int = 0) -> str:
+    """Read a file at a commit SHA or branch, WITH line numbers, in chunks of up to 150 lines.
+    For long files, use search_code first, then read around the matching line numbers."""
     try:
-        return gh.get_file(path, ref)[:6000]
+        lines = gh.get_file(path, ref).splitlines()
     except Exception as e:
         return f"Error reading {path}: {e}"
+    total = len(lines)
+    start = max(1, start_line)
+    end = min(end_line or start + 99, start + 149, total)
+    body = "\n".join(f"{i}: {lines[i - 1]}" for i in range(start, end + 1))
+    note = f"[{path}: lines {start}-{end} of {total}]"
+    if end < total:
+        note += f" (more below: call again with start_line={end + 1})"
+    return f"{note}\n{body}"
+
+@mcp.tool()
+def search_code(pattern: str, ref: str, file_glob: str = "") -> str:
+    """Search the whole repo at a commit for a regex pattern (like grep -rn).
+    Use it to find where a function, variable, or error message is defined.
+    file_glob optionally limits files, e.g. "*.py"."""
+    try:
+        root = workspace.checkout(ref)
+    except Exception as e:
+        return f"Search unavailable: {e}"
+    cmd = ["grep", "-rnIE", "--exclude-dir=.git", pattern, "."]
+    if file_glob:
+        cmd[2:2] = ["--include", file_glob]
+    r = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=60)
+    if r.returncode == 2:
+        return f"Invalid pattern: {r.stderr[:200]}"
+    hits = [line[:200] for line in r.stdout.splitlines()]
+    if not hits:
+        return "No matches."
+    more = f"\n... {len(hits) - 60} more matches" if len(hits) > 60 else ""
+    return "\n".join(hits[:60]) + more
 
 
 @mcp.tool()
